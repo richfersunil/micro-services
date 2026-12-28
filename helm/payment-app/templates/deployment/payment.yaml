@@ -1,0 +1,49 @@
+# Deployment configuration for payment Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+name: {{ include "payment-app.fullname" . }}-payment
+labels:
+{{- include "payment-app.labels" . | nindent 4 }}
+spec:
+replicas: {{ .Values.payment.replicas | default 1 }}
+selector:
+matchLabels:
+  app: payment-service
+template:
+metadata:
+  labels:
+    app: payment-service
+spec:
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+  containers:
+  - name: payment-service
+    image: "{{ .Values.payment.image.repository }}:{{ .Values.payment.image.tag }}"
+    imagePullPolicy: {{ .Values.payment.image.pullPolicy }}
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities:
+        drop: ["ALL"]
+    ports:
+    - containerPort: 8000
+    envFrom:
+    - configMapRef:
+        name: {{ include "payment-app.fullname" . }}-config
+    volumeMounts:
+    - name: common-code
+      mountPath: /app/common
+    - name: tmp-dir
+      mountPath: /tmp
+    resources:
+      {{- toYaml .Values.payment.resources | nindent 12 }}
+  volumes:
+    - name: common-code
+      configMap:
+        name: {{ include "payment-app.fullname" . }}-common-code
+    - name: tmp-dir
+      emptyDir: {}
